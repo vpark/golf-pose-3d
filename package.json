@@ -1,0 +1,15 @@
+{
+  "name": "golf-pose-3d",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/viewer.js --minify --bundle --legal-comments=inline --outfile=docs/viewer.js",
+    "test": "node --test",
+    "dev": "python3 -m http.server 5187 --bind 127.0.0.1 --directory docs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "lucide": "1.91.0",
+    "three": "0.187.0"
+  }
+}
