@@ -46,3 +46,40 @@ test('HDR probe holds indirect radiance and values above display white', () => {
   assert.ok(min > 0 && max > 10)
   map.dispose()
 })
+
+import { crop, photoPlane } from './photo.js'
+import { readFileSync } from 'node:fs'
+test('texture pixels align with Jason’s joints throughout zoom and pan', () => {
+  const png = readFileSync(new URL('../docs/jason.png', import.meta.url))
+  assert.equal(png.readUInt32BE(16), crop.width)
+  assert.equal(png.readUInt32BE(20), crop.height)
+  assert.ok(crop.x + crop.width < 524)
+  const plane = photoPlane(new T.Texture())
+  const camera = new T.OrthographicCamera(-1.5, 1.5, 1.2, -1.2, 0.01, 28)
+  const rig = model(poses[0], 1, false, true, -1, true)
+  plane.position.x -= 0.68
+  rig.position.x -= 0.68
+  for (const zoom of [0.7, 1, 2, 4]) {
+    camera.zoom = zoom
+    camera.position.set(0.1, -0.25, 5)
+    camera.updateMatrixWorld()
+    camera.updateProjectionMatrix()
+    for (const [name, [x, y]] of Object.entries(joints(poses[0].pts))) {
+      const anchor = rig
+        .localToWorld(rig.userData.landmarks[name].clone())
+        .project(camera)
+      const pixel = plane
+        .localToWorld(
+          new T.Vector3(
+            ((x - crop.x) / crop.width - 0.5) * plane.geometry.parameters.width,
+            (0.5 - (y - crop.y) / crop.height) *
+              plane.geometry.parameters.height,
+            0,
+          ),
+        )
+        .project(camera)
+      assert.ok(Math.hypot(pixel.x - anchor.x, pixel.y - anchor.y) < 1e-6, name)
+    }
+  }
+  disposeModel(rig)
+})

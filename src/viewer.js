@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { photoPlane } from './photo.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import {
+  Image as ImageIcon,
   createIcons,
   Columns2,
   Layers,
@@ -18,6 +20,7 @@ import { model, disposeModel } from './rig.js'
 import { studio } from './studio.js'
 createIcons({
   icons: {
+    Image: ImageIcon,
     Columns2,
     Layers,
     RotateCcw,
@@ -33,7 +36,14 @@ createIcons({
 const $ = (id) => document.getElementById(id),
   stage = $('scene'),
   rows = []
-const state = { body: false, overlay: false, depth: 1, focus: -1 }
+const state = {
+  photo: false,
+  opacity: 75,
+  body: false,
+  overlay: false,
+  depth: 1,
+  focus: -1,
+}
 const press = (el, status) => el.setAttribute('aria-pressed', String(status))
 const degrees = (x) => x.toFixed(1) + '°'
 const names = metrics.map((m) => m[0])
@@ -104,6 +114,64 @@ function init() {
     aspect = 1,
     half = 1.2
   const views = [...document.querySelectorAll('[data-camera]')]
+  let photo = null,
+    fetching = false
+  const defaultHint = $('hint').textContent
+  function setPhoto(active) {
+    state.photo = active
+    if (active) {
+      state.body = false
+      if (!photo && !fetching) {
+        fetching = true
+        $('photo-status').hidden = false
+        $('photo-status').textContent = 'Loading Jason’s photo…'
+        new T.TextureLoader().load(
+          './jason.png',
+          (texture) => {
+            fetching = false
+            photo = photoPlane(texture)
+            scene.add(photo)
+            $('photo-status').hidden = true
+            schedule()
+          },
+          undefined,
+          () => {
+            fetching = false
+            setPhoto(false)
+            rebuild()
+            $('photo-status').hidden = false
+            $('photo-status').textContent =
+              'Photo unavailable. Tap Jason photo to retry.'
+          },
+        )
+      }
+    } else $('photo-status').hidden = true
+    scene.userData.grid.visible = !active
+    controls.enableRotate = !active
+    controls.mouseButtons.LEFT = active ? T.MOUSE.PAN : T.MOUSE.ROTATE
+    controls.touches.ONE = active ? T.TOUCH.PAN : T.TOUCH.ROTATE
+    $('hint').textContent = active
+      ? 'Pan or zoom to inspect. Dashes mark hidden feet.'
+      : defaultHint
+    $('control-label').textContent = active
+      ? 'Skeleton opacity'
+      : 'Estimated depth'
+    $('depth').max = active ? 100 : 150
+    $('depth').value = active ? state.opacity : state.depth * 100
+    press($('show-photo'), active)
+    if (active || location.hash === '#jason')
+      history.replaceState(
+        null,
+        '',
+        location.pathname + location.search + (active ? '#jason' : ''),
+      )
+  }
+  function togglePhoto() {
+    setPhoto(!state.photo)
+    preset('photo')
+    rebuild()
+  }
+  $('show-photo').onclick = togglePhoto
   function schedule() {
     if (!frame) frame = requestAnimationFrame(draw)
   }
@@ -132,7 +200,7 @@ function init() {
     half = Math.max(
       1.15,
       (y1 - y0) * 0.59,
-      ((x1 - x0) * (state.overlay ? 0.6 : 1.09)) / aspect,
+      ((x1 - x0) * (state.overlay ? 0.6 : state.photo ? 1.22 : 1.09)) / aspect,
     )
     const offset = state.overlay ? 0 : Math.min(1.29, half * aspect * 0.5)
     for (let i = 0; i < 2; i++)
@@ -148,6 +216,14 @@ function init() {
       right: half * aspect,
     })
     cam.updateProjectionMatrix()
+    if (photo) {
+      photo.visible = state.photo
+      photo.position.x = models[0].position.x + photo.userData.localX
+    }
+    if (state.photo) {
+      models[0].userData.ink.opacity = state.opacity / 100
+      models[0].visible = state.opacity > 0
+    }
     renderer.render(scene, cam)
   }
   function resize() {
@@ -175,8 +251,15 @@ function init() {
   }
   function rebuild() {
     models.forEach(disposeModel)
-    models = poses.map((o) =>
-      model(o, state.depth, state.body, state.overlay, state.focus),
+    models = poses.map((o, i) =>
+      model(
+        o,
+        state.depth,
+        state.body,
+        state.overlay || (state.photo && i === 0),
+        state.focus,
+        state.photo && i === 0,
+      ),
     )
     scene.add(...models)
     press($('split'), !state.overlay)
@@ -195,6 +278,7 @@ function init() {
   }
   controls.addEventListener('change', schedule)
   controls.addEventListener('start', () => {
+    if (state.photo) return
     mode = 'orbit'
     updateViews()
     if (state.focus >= 0) {
@@ -206,6 +290,7 @@ function init() {
     (b) =>
       (b.onclick = () => {
         if (b.dataset.camera !== 'photo') {
+          setPhoto(false)
           state.focus = -1
           rebuild()
         }
@@ -228,6 +313,8 @@ function init() {
       }),
   )
   $('reset').onclick = () => {
+    setPhoto(false)
+    state.opacity = 75
     Object.assign(state, { body: false, overlay: false, depth: 1, focus: -1 })
     $('depth').value = 100
     preset('studio')
@@ -247,11 +334,18 @@ function init() {
     rebuild()
   }
   $('body').onclick = () => {
+    setPhoto(false)
     state.body = true
     state.overlay = false
     rebuild()
   }
   $('depth').oninput = () => {
+    if (state.photo) {
+      state.opacity = +$('depth').value
+      $('depthval').textContent = state.opacity + '%'
+      schedule()
+      return
+    }
     state.depth = +$('depth').value / 100
     rebuild()
   }
@@ -264,8 +358,11 @@ function init() {
       cam.updateProjectionMatrix()
       schedule()
     }
-  preset('studio')
-  rebuild()
+  if (location.hash === '#jason') togglePhoto()
+  else {
+    preset('studio')
+    rebuild()
+  }
   new ResizeObserver(resize).observe(stage)
   $('loading').hidden = true
 }

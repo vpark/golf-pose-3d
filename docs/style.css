@@ -592,3 +592,52 @@ a {
     min-height: 32px;
   }
 }
+#show-photo {
+  border: 1px solid #425958;
+  color: var(--mint);
+  background: #162c2d;
+}
+#show-photo[aria-pressed='true'] {
+  background: var(--mint);
+  color: #09201a;
+  border-color: var(--mint);
+}
+#photo-status {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 16%;
+  background: #0a171a;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .depth {
+    padding-inline: 9px;
+    gap: 7px;
+  }
+  #show-photo {
+    padding: 0 7px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .depth output {
+    min-width: 32px;
+  }
+  .depth label {
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  #show-photo svg {
+    display: none;
+  }
+  .depth label {
+    width: 54px;
+    line-height: 1.15;
+  }
+  .title #hint {
+    font-size: 10px;
+  }
+}

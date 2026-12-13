@@ -183,5 +183,7 @@ export function studio(scene, renderer) {
   grid.material.transparent = true
   grid.material.opacity = 0.12
   grid.position.y = -0.976
+  grid.visible = true
+  scene.userData.grid = grid
   scene.add(grid)
 }

@@ -21,3 +21,7 @@ Install Node 22 or newer. Run `npm ci`, `npm test`, `npm run build`, then `npm r
 A CPU radiosity solve evaluates four diffuse bounces across 864 room patches. The result becomes a linear half-float HDR environment map that Three.js prefilters for physically based materials. The room includes high-intensity emitters and a green floor. The light probe is shared by the figures. Local moving geometry receives direct shadows and environment light but does not feed back into the room solve. The renderer uses ACES filmic tone mapping and redraws on interaction.
 
 Three.js and Lucide license notices are included in `docs/`.
+
+## Photo alignment
+
+[Open Jason’s photo view](https://vpark.github.io/golf-pose-3d/#jason). The Jason photo toggle locks the camera to the original projection so you can pan, zoom and adjust skeleton opacity. Switch to 3D to orbit again. The texture contains only Jason’s crop. Dashed segments indicate where grass obscures the feet. The fit is a check on the hand-placed 2D landmarks. It cannot verify the depth assumptions.

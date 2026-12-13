@@ -65,7 +65,7 @@ const lerp = (a, b, t) => a.clone().lerp(b, t)
 const steel = surface(0xbac8ce, 0.92, 0.21),
   rubber = surface(0x18262e, 0.32, 0.48),
   white = surface(0xd0dfe3, 0.34, 0.32)
-export function model(o, depth, body, overlay, focus) {
+export function model(o, depth, body, overlay, focus, trace = false) {
   const g = new T.Group(),
     original = joints(o.pts),
     p = {}
@@ -95,7 +95,7 @@ export function model(o, depth, body, overlay, focus) {
   const across = p.hb.clone().sub(p.ha).normalize()
   const aim = new V(-0.8, -0.52, 0.31 * depth).normalize()
   const neck = lerp(p.head, p.chest, 0.72)
-  const thin = overlay ? 0.67 : 1
+  const thin = trace ? 0.53 : overlay ? 0.67 : 1
   for (const [a, b] of [
     ['sa', 'sb'],
     ['hip', 'chest'],
@@ -117,7 +117,17 @@ export function model(o, depth, body, overlay, focus) {
       lower = /^[hk][ab]$/.test(a)
     if (!body) {
       const r = (lower ? 0.025 : a === 'hip' ? 0.027 : 0.021) * thin
-      rod(g, A, B, r, coat)
+      if (trace && a.startsWith('k')) {
+        rod(g, A, lerp(A, B, 0.77), r, coat)
+        for (let i = 0; i < 3; i++)
+          rod(
+            g,
+            lerp(A, B, 0.8 + i * 0.07),
+            lerp(A, B, 0.84 + i * 0.07),
+            r * 0.8,
+            coat,
+          )
+      } else rod(g, A, B, r, coat)
       if (!overlay && A.distanceTo(B) > 0.23) {
         for (const t of [0.15, 0.85])
           rod(g, lerp(A, B, t - 0.012), lerp(A, B, t + 0.012), r * 1.07, steel)
@@ -285,16 +295,18 @@ export function model(o, depth, body, overlay, focus) {
     oval(g, p.hip, 0.146, 0.236, 0.142, leg, across)
     oval(g, lerp(p.hip, p.chest, 0.045), 0.145, 0.232, 0.146, leg, across)
   }
-  // Smooth mannequin face and fitted cap. No facial or identifying features.
-  oval(
-    g,
-    p.head,
-    0.104 * thin,
-    0.132 * thin,
-    0.108 * thin,
-    body ? white : dark,
-    spine,
-  )
+  // Use a small center marker so the photo remains legible.
+  if (trace) ball(g, p.head, 0.026, coat)
+  else
+    oval(
+      g,
+      p.head,
+      0.104 * thin,
+      0.132 * thin,
+      0.108 * thin,
+      body ? white : dark,
+      spine,
+    )
   if (!overlay) {
     const cap = p.head.clone().addScaledVector(spine, 0.059)
     oval(g, cap, 0.122, 0.091, 0.123, shell, spine)
@@ -308,13 +320,22 @@ export function model(o, depth, body, overlay, focus) {
   for (const k of ['a', 'b']) {
     const ankle = p['a' + k],
       toe = p['f' + k]
-    toe.y = -0.937
+    if (!trace) toe.y = -0.937
     const heel = ankle.clone()
     heel.y = toe.y
     heel.addScaledVector(forward, -0.035)
     const dir = toe.clone().sub(heel).normalize()
     if (overlay) {
-      rod(g, ankle, toe, 0.016, coat)
+      if (trace) {
+        for (let i = 0; i < 4; i++)
+          rod(
+            g,
+            lerp(ankle, toe, i / 4),
+            lerp(ankle, toe, (i + 0.6) / 4),
+            0.01,
+            coat,
+          )
+      } else rod(g, ankle, toe, 0.016, coat)
       continue
     }
     const m = lerp(heel, toe, 0.51),
@@ -396,15 +417,29 @@ export function model(o, depth, body, overlay, focus) {
       ball(g, end, 0.013, reference).renderOrder = 7
     }
   }
-  if (overlay) {
+  if (overlay && !trace) {
     g.traverse((obj) => {
       if (obj.material?.depthTest)
         obj.material = surface(color, 0.15, 0.35, 0.68)
     })
   }
+  if (trace) {
+    const ink = new T.MeshStandardMaterial({
+      color: o.color,
+      emissive: 0x095f44,
+      roughness: 0.4,
+      transparent: true,
+      depthWrite: false,
+    })
+    g.userData.ink = ink
+    g.traverse((obj) => {
+      if (obj.material?.depthTest) obj.material = ink
+    })
+  }
   return g
 }
 export function disposeModel(g) {
+  g.userData.ink?.dispose()
   g.traverse((o) => {
     if (o.geometry && o.geometry !== unit && o.geometry !== cyl)
       o.geometry.dispose()
